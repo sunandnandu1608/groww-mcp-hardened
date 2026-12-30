@@ -1,0 +1,34 @@
+name: CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        ruby: ["3.1", "3.3"]
+    steps:
+      # Actions pinned by major tag; pin by full SHA before relying on CI
+      # for release decisions (see CHANGES.md deferred items).
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Syntax check
+        run: |
+          for f in $(find lib bin test -name '*.rb' -o -name 'groww-mcp-hardened'); do ruby -c "$f"; done
+      - name: Tests (stubbed MCP/ROTP, no network)
+        run: ruby -Itest -Ilib -e 'Dir["test/test_*.rb"].each { |f| require File.expand_path(f) }'
+      - name: No write endpoints/tools guard
+        run: |
+          ! grep -RInE 'place_order|modify_order|cancel_order|create_smart_order|modify_smart_order|cancel_smart_order|order/create|order/modify|order/cancel|order-advance/(create|modify|cancel)' lib bin
+  secrets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

@@ -1,0 +1,19 @@
+.env
+.env.*
+!.env.example
+.mcp.json
+claude_desktop_config.json
+*.gem
+*.rbc
+.bundle
+.config
+coverage/
+pkg/
+tmp/
+logs/
+cache/
+*.db
+*.log
+.ruby-gemset
+vendor/bundle
+# Gemfile.lock is intentionally NOT ignored in this fork; commit it once generated.

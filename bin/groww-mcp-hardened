@@ -1,0 +1,46 @@
+#!/usr/bin/env ruby
+# frozen_string_literal: true
+
+# Phase 1 READ-ONLY hardened fork. Stdio only; never expose on a network port.
+begin
+  require "bundler/setup"
+rescue LoadError
+  # Allow running from a source checkout without bundler.
+end
+require "mcp"
+require_relative "../lib/groww_mcp"
+
+begin
+  GrowwMcp.ensure_readonly_mode!
+rescue GrowwMcp::ModeError => e
+  $stderr.puts "[groww-mcp-hardened] FATAL: #{e.message}"
+  exit 78 # EX_CONFIG
+end
+
+GrowwMcp::EnvLoader.load!
+
+auth = GrowwMcp::Auth.new
+client = GrowwMcp::Client.new(auth)
+
+begin
+  auth.authenticate!
+rescue GrowwMcp::AuthError => e
+  $stderr.puts "[groww-mcp-hardened] Warning: #{e.message}"
+  $stderr.puts "[groww-mcp-hardened] Tools will attempt authentication on first use."
+end
+
+server = MCP::Server.new(
+  name: "groww-mcp-hardened",
+  version: GrowwMcp::VERSION,
+  tools: GrowwMcp::ALL_TOOLS,
+  server_context: { auth: auth, client: client },
+)
+
+$stderr.puts "[groww-mcp-hardened] READ-ONLY server v#{GrowwMcp::VERSION} " \
+             "(fork of #{GrowwMcp::UPSTREAM}@#{GrowwMcp::UPSTREAM_COMMIT[0, 7]})"
+$stderr.puts "[groww-mcp-hardened] #{GrowwMcp::ALL_TOOLS.length} read-only tools registered; " \
+             "order placement is not present in this build"
+$stderr.puts "[groww-mcp-hardened] Auth: #{auth.connected? ? 'connected' : 'pending'}"
+
+transport = MCP::Server::Transports::StdioTransport.new(server)
+transport.open
